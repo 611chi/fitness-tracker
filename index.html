@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f172a">
+<title>健身记录</title>
+<link rel="manifest" href="manifest.json">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0f172a;
+  --bg-card: #1e293b;
+  --bg-card-hover: #263348;
+  --bg-input: #334155;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --accent: #22d3ee;
+  --accent2: #a78bfa;
+  --danger: #f87171;
+  --success: #4ade80;
+  --border: #334155;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --tab-height: 64px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100%;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#app {
+  max-width: 480px;
+  margin: 0 auto;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* Header */
+header {
+  padding: 16px 20px 12px;
+  text-align: center;
+  flex-shrink: 0;
+}
+header h1 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Main content area */
+main {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 16px;
+  padding-bottom: calc(var(--tab-height) + var(--safe-bottom) + 16px);
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Bottom Tab Bar */
+nav.tab-bar {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  height: calc(var(--tab-height) + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  background: var(--bg-card);
+  border-top: 1px solid var(--border);
+  display: flex;
+  z-index: 100;
+}
+nav.tab-bar button {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: color 0.15s;
+  padding: 8px 4px;
+}
+nav.tab-bar button.active { color: var(--accent); }
+nav.tab-bar button .icon { font-size: 22px; }
+
+/* Cards */
+.card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+}
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.card-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s;
+  min-height: 44px;
+}
+.btn:active { opacity: 0.7; }
+.btn-primary { background: var(--accent); color: #0f172a; }
+.btn-secondary { background: var(--bg-input); color: var(--text); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-sm { padding: 6px 12px; font-size: 12px; min-height: 32px; }
+.btn-block { width: 100%; }
+.btn-outline {
+  background: transparent;
+  border: 1.5px dashed var(--border);
+  color: var(--text-muted);
+}
+.btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Inputs */
+input, select {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  padding: 10px 12px;
+  font-size: 15px;
+  width: 100%;
+  outline: none;
+  transition: border-color 0.15s;
+}
+input:focus, select:focus { border-color: var(--accent); }
+input::placeholder { color: var(--text-muted); }
+
+.input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.input-row input {
+  flex: 1;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+  min-width: 0;
+}
+.input-row .sep {
+  color: var(--text-muted);
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.input-row .unit {
+  color: var(--text-muted);
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+/* Tags / Chips */
+.tag {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-input);
+  color: var(--text-muted);
+}
+.tag-accent { background: rgba(34,211,238,0.15); color: var(--accent); }
+
+/* Set list */
+.set-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.set-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-input);
+  border-radius: 20px;
+  padding: 4px 4px 4px 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.set-chip button {
+  width: 24px; height: 24px;
+  border: none;
+  background: rgba(255,255,255,0.08);
+  color: var(--text-muted);
+  border-radius: 50%;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Last workout hint */
+.last-hint {
+  background: rgba(167,139,250,0.08);
+  border: 1px solid rgba(167,139,250,0.2);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--accent2);
+}
+.last-hint .label { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+
+/* Exercise card in workout */
+.exercise-block {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+}
+.exercise-block h3 {
+  font-size: 17px;
+  margin-bottom: 4px;
+}
+.exercise-block .sets-count {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+/* Stats row */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.stat-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 14px 10px;
+  text-align: center;
+  border: 1px solid var(--border);
+}
+.stat-card .num {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.stat-card .label {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* Chart */
+.chart-wrap {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+}
+.chart-wrap canvas { width: 100% !important; }
+
+/* Modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  z-index: 200;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.modal {
+  background: var(--bg-card);
+  border-radius: var(--radius) var(--radius) 0 0;
+  width: 100%;
+  max-width: 480px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 20px 16px;
+  padding-bottom: calc(20px + var(--safe-bottom));
+}
+.modal h2 { font-size: 18px; margin-bottom: 16px; }
+
+/* Empty state */
+.empty {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--text-muted);
+}
+.empty .icon { font-size: 48px; margin-bottom: 12px; }
+.empty p { font-size: 14px; }
+
+/* History item */
+.history-item {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.history-item .meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.history-item .date { font-size: 13px; color: var(--text-muted); }
+.history-item .name { font-size: 15px; font-weight: 600; }
+.history-item .summary { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.history-detail {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: none;
+}
+.history-item.open .history-detail { display: block; }
+.history-detail .ex-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.history-detail .ex-name { font-weight: 500; }
+.history-detail .ex-sets { color: var(--text-muted); font-size: 12px; }
+
+/* Plan card */
+.plan-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.plan-card .name { font-size: 15px; font-weight: 600; }
+.plan-card .count { font-size: 12px; color: var(--text-muted); }
+.plan-card .actions { display: flex; gap: 6px; }
+
+/* Inline editable */
+.inline-input {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid var(--accent);
+  color: var(--text);
+  font-size: inherit;
+  font-weight: inherit;
+  padding: 2px 0;
+  outline: none;
+  width: 100%;
+}
+
+/* Exercise item in plan editor */
+.ex-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ex-item .drag-handle {
+  color: var(--text-muted);
+  font-size: 18px;
+  cursor: grab;
+  flex-shrink: 0;
+}
+.ex-item .ex-name {
+  flex: 1;
+  font-size: 14px;
+}
+.ex-item button {
+  background: none;
+  border: none;
+  color: var(--danger);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 4px;
+}
+
+/* Selection highlight */
+.plan-card.selected {
+  border-color: var(--accent);
+  background: rgba(34,211,238,0.06);
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--success);
+  color: #0f172a;
+  padding: 10px 20px;
+  border-radius: 20px;
+  font-weight: 600;
+  font-size: 14px;
+  z-index: 300;
+  animation: toastIn 0.3s ease, toastOut 0.3s ease 1.7s forwards;
+  pointer-events: none;
+}
+@keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(-10px); } }
+@keyframes toastOut { to { opacity: 0; transform: translateX(-50%) translateY(-10px); } }
+
+/* Scrollbar */
+main::-webkit-scrollbar { width: 0; }
+
+/* Loading spinner */
+.spinner {
+  width: 20px; height: 20px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header><h1>💪 健身记录</h1></header>
+  <main id="main-content"></main>
+  <nav class="tab-bar">
+    <button data-tab="dashboard" class="active"><span class="icon">📊</span>工作台</button>
+    <button data-tab="workout"><span class="icon">🏋️</span>训练</button>
+    <button data-tab="plans"><span class="icon">📋</span>计划</button>
+    <button data-tab="history"><span class="icon">📜</span>历史</button>
+  </nav>
+</div>
+
+<div id="modal-container"></div>
+<div id="toast-container"></div>
+
+<script>
+// ============ UTILS ============
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function fmtDate(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function fmtDateShort(iso) {
+  const d = new Date(iso);
+  return `${d.getMonth()+1}/${d.getDate()}`;
+}
+function fmtDateTime(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 2200);
+}
+function showModal(html) {
+  document.getElementById('modal-container').innerHTML = `
+    <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal">${html}</div>
+    </div>`;
+}
+function closeModal() { document.getElementById('modal-container').innerHTML = ''; }
+
+// ============ STORAGE ============
+const STORAGE_KEY = 'fitness_data_v1';
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return { plans: [], workouts: [] };
+}
+
+function saveData(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+// ============ APP STATE ============
+let appData = loadData();
+let currentTab = 'dashboard';
+let activePlanId = null;  // currently selected plan for workout
+let chartInstance = null;
+
+// ============ NAVIGATION ============
+document.querySelectorAll('.tab-bar button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    currentTab = btn.dataset.tab;
+    document.querySelectorAll('.tab-bar button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activePlanId = null; // reset plan selection on tab switch
+    render();
+  });
+});
+
+// ============ PLAN CRUD ============
+function getPlans() { return appData.plans; }
+function getPlan(id) { return appData.plans.find(p => p.id === id); }
+function addPlan(name) {
+  const plan = { id: uid(), name, createdAt: new Date().toISOString(), exercises: [] };
+  appData.plans.push(plan);
+  saveData(appData);
+  return plan;
+}
+function updatePlan(id, updates) {
+  const idx = appData.plans.findIndex(p => p.id === id);
+  if (idx >= 0) { appData.plans[idx] = { ...appData.plans[idx], ...updates }; saveData(appData); }
+}
+function deletePlan(id) {
+  appData.plans = appData.plans.filter(p => p.id !== id);
+  saveData(appData);
+}
+function addExercise(planId, name) {
+  const plan = getPlan(planId);
+  if (!plan) return;
+  const maxOrder = plan.exercises.reduce((m, e) => Math.max(m, e.order), -1);
+  plan.exercises.push({ id: uid(), name, order: maxOrder + 1 });
+  saveData(appData);
+}
+function updateExercise(planId, exId, updates) {
+  const plan = getPlan(planId);
+  if (!plan) return;
+  const ex = plan.exercises.find(e => e.id === exId);
+  if (ex) Object.assign(ex, updates);
+  saveData(appData);
+}
+function deleteExercise(planId, exId) {
+  const plan = getPlan(planId);
+  if (!plan) return;
+  plan.exercises = plan.exercises.filter(e => e.id !== exId);
+  saveData(appData);
+}
+function reorderExercises(planId, fromIdx, toIdx) {
+  const plan = getPlan(planId);
+  if (!plan) return;
+  const [moved] = plan.exercises.splice(fromIdx, 1);
+  plan.exercises.splice(toIdx, 0, moved);
+  plan.exercises.forEach((e, i) => e.order = i);
+  saveData(appData);
+}
+
+// ============ WORKOUT CRUD ============
+function getWorkouts() { return appData.workouts; }
+function addWorkout(workout) {
+  appData.workouts.push(workout);
+  saveData(appData);
+}
+function deleteWorkout(id) {
+  appData.workouts = appData.workouts.filter(w => w.id !== id);
+  saveData(appData);
+}
+
+function getLastWorkoutForPlan(planId) {
+  const ws = appData.workouts.filter(w => w.planId === planId);
+  if (ws.length === 0) return null;
+  return ws[ws.length - 1];
+}
+
+// ============ RENDER ============
+function render() {
+  const main = document.getElementById('main-content');
+  switch(currentTab) {
+    case 'dashboard': renderDashboard(main); break;
+    case 'workout': renderWorkout(main); break;
+    case 'plans': renderPlans(main); break;
+    case 'history': renderHistory(main); break;
+  }
+}
+
+// ============ TAB 1: DASHBOARD ============
+function renderDashboard(main) {
+  const workouts = getWorkouts();
+  // Stats
+  const now = new Date();
+  const weekStart = new Date(now); weekStart.setDate(now.getDate() - now.getDay());
+  weekStart.setHours(0,0,0,0);
+  const workoutsThisWeek = workouts.filter(w => new Date(w.date) >= weekStart).length;
+  const totalSets = workouts.reduce((s, w) => s + w.exercises.reduce((ss, e) => ss + e.sets.length, 0), 0);
+
+  // Streak: count consecutive days backward from today
+  let streak = 0;
+  const uniqueDays = [...new Set(workouts.map(w => fmtDate(w.date)))].sort().reverse();
+  if (uniqueDays.length > 0) {
+    const today = fmtDate(new Date().toISOString());
+    const yesterday = fmtDate(new Date(Date.now() - 86400000).toISOString());
+    // Must have trained today or yesterday to start a streak
+    if (uniqueDays[0] === today || uniqueDays[0] === yesterday) {
+      let cursor = new Date(uniqueDays[0]);
+      for (const d of uniqueDays) {
+        const curStr = fmtDate(cursor.toISOString());
+        if (d === curStr) { streak++; cursor.setDate(cursor.getDate() - 1); }
+        else break;
+      }
+    }
+  }
+
+  // Gather all unique exercises
+  const exMap = {};
+  workouts.forEach(w => {
+    w.exercises.forEach(e => {
+      if (!exMap[e.exerciseId]) exMap[e.exerciseId] = { id: e.exerciseId, name: e.exerciseName };
+    });
+  });
+  const allExercises = Object.values(exMap);
+
+  // Check recent 2 workouts for each exercise to compare for progress
+  const recentWorkouts = [...workouts].sort((a,b) => new Date(b.date) - new Date(a.date));
+  const recentByEx = {};
+  recentWorkouts.forEach(w => {
+    w.exercises.forEach(e => {
+      if (!recentByEx[e.exerciseId]) recentByEx[e.exerciseId] = [];
+      if (recentByEx[e.exerciseId].length < 2) {
+        recentByEx[e.exerciseId].push({
+          date: fmtDate(w.date),
+          maxWeight: Math.max(...e.sets.map(s => s.weight), 0),
+          maxReps: Math.max(...e.sets.map(s => s.reps), 0),
+          totalSets: e.sets.length
+        });
+      }
+    });
+  });
+
+  let html = `
+    <div class="stats-row">
+      <div class="stat-card"><div class="num">${workoutsThisWeek}</div><div class="label">本周训练</div></div>
+      <div class="stat-card"><div class="num">${totalSets}</div><div class="label">总组数</div></div>
+      <div class="stat-card"><div class="num">${streak}</div><div class="label">连续天数</div></div>
+    </div>`;
+
+  // Recent progress summary
+  if (allExercises.length > 0) {
+    html += `<div class="card"><div class="card-title" style="margin-bottom:12px;">📈 近期对比</div>`;
+    allExercises.forEach(ex => {
+      const recents = recentByEx[ex.id] || [];
+      if (recents.length >= 2) {
+        const latest = recents[0], prev = recents[1];
+        const wDiff = latest.maxWeight - prev.maxWeight;
+        const rDiff = latest.maxReps - prev.maxReps;
+        const arrow = wDiff > 0 ? '↗' : wDiff < 0 ? '↘' : '→';
+        html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;">
+          <span style="font-weight:600;">${ex.name}</span>
+          <span style="color:var(--text-muted);">${prev.date} → ${latest.date}</span>
+          <span style="color:${wDiff>=0?'var(--success)':'var(--danger)'};">${arrow} ${Math.abs(wDiff)}kg</span>
+        </div>`;
+      } else if (recents.length === 1) {
+        html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;">
+          <span style="font-weight:600;">${ex.name}</span>
+          <span style="color:var(--text-muted);">首次记录</span>
+          <span style="color:var(--accent);">${recents[0].maxWeight}kg</span>
+        </div>`;
+      }
+    });
+    html += `</div>`;
+  } else {
+    html += `<div class="empty"><div class="icon">📊</div><p>还没有训练数据<br>开始一次训练吧！</p></div>`;
+  }
+
+  // Chart
+  html += `<div class="chart-wrap">
+    <select id="chart-ex-select" onchange="renderChart()" style="margin-bottom:12px;">
+      <option value="">-- 选择动作查看趋势 --</option>
+      ${allExercises.map(e => `<option value="${e.id}">${e.name}</option>`).join('')}
+    </select>
+    <canvas id="progress-chart" height="200"></canvas>
+  </div>`;
+
+  // Recent workouts
+  if (recentWorkouts.length > 0) {
+    html += `<div class="card"><div class="card-title" style="margin-bottom:8px;">🕐 最近训练</div>`;
+    recentWorkouts.slice(0, 5).forEach(w => {
+      html += `<div style="padding:6px 0;font-size:13px;display:flex;justify-content:space-between;">
+        <span>${fmtDateTime(w.date)}</span>
+        <span style="font-weight:500;">${w.planName}</span>
+        <span style="color:var(--text-muted);">${w.exercises.length}动作 · ${w.exercises.reduce((s,e)=>s+e.sets.length,0)}组</span>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+
+  main.innerHTML = html;
+
+  // Init chart if exercise is selected
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+}
+
+function renderChart() {
+  const select = document.getElementById('chart-ex-select');
+  if (!select || !select.value) return;
+  const exId = select.value;
+  const exName = select.options[select.selectedIndex].text;
+  const workouts = getWorkouts();
+
+  // Collect data points
+  const points = [];
+  workouts.forEach(w => {
+    const exData = w.exercises.find(e => e.exerciseId === exId);
+    if (exData && exData.sets.length > 0) {
+      const maxWeight = Math.max(...exData.sets.map(s => s.weight));
+      const maxReps = Math.max(...exData.sets.map(s => s.reps));
+      points.push({ date: fmtDate(w.date), fullDate: w.date, maxWeight, maxReps, sets: exData.sets.length });
+    }
+  });
+
+  if (chartInstance) chartInstance.destroy();
+
+  const ctx = document.getElementById('progress-chart').getContext('2d');
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: points.map(p => p.date),
+      datasets: [{
+        label: '最大重量 (kg)',
+        data: points.map(p => p.maxWeight),
+        borderColor: '#22d3ee',
+        backgroundColor: 'rgba(34,211,238,0.1)',
+        fill: true,
+        tension: 0.3,
+        pointRadius: 6,
+        pointBackgroundColor: '#22d3ee',
+        yAxisID: 'y',
+      }, {
+        label: '最大次数',
+        data: points.map(p => p.maxReps),
+        borderColor: '#a78bfa',
+        backgroundColor: 'rgba(167,139,250,0.1)',
+        fill: true,
+        tension: 0.3,
+        pointRadius: 5,
+        pointBackgroundColor: '#a78bfa',
+        yAxisID: 'y1',
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { labels: { color: '#94a3b8', usePointStyle: true, padding: 20 } },
+        tooltip: { callbacks: {
+          label: ctx => ctx.dataset.label.includes('重量') ? `${ctx.raw} kg` : `${ctx.raw} reps`
+        }}
+      },
+      scales: {
+        x: { ticks: { color: '#64748b' }, grid: { color: '#1e293b' } },
+        y: {
+          type: 'linear', position: 'left',
+          title: { display: true, text: '重量 (kg)', color: '#22d3ee' },
+          ticks: { color: '#22d3ee' },
+          grid: { color: '#1e293b' },
+          beginAtZero: false,
+        },
+        y1: {
+          type: 'linear', position: 'right',
+          title: { display: true, text: '次数', color: '#a78bfa' },
+          ticks: { color: '#a78bfa' },
+          grid: { display: false },
+          beginAtZero: false,
+        }
+      }
+    }
+  });
+}
+
+// ============ TAB 2: WORKOUT ============
+function renderWorkout(main) {
+  const plans = getPlans();
+
+  if (activePlanId && getPlan(activePlanId)) {
+    renderWorkoutSession(main);
+    return;
+  }
+
+  if (plans.length === 0) {
+    main.innerHTML = `<div class="empty"><div class="icon">🏋️</div><p>还没有训练计划<br>先去「📋 计划」创建一个吧</p></div>`;
+    return;
+  }
+
+  let html = `<h2 style="font-size:16px;margin-bottom:12px;">选择训练计划</h2>`;
+  plans.forEach(plan => {
+    const lastW = getLastWorkoutForPlan(plan.id);
+    const lastStr = lastW ? `上次: ${fmtDateShort(lastW.date)}` : '从未训练';
+    html += `
+      <div class="plan-card" onclick="selectPlan('${plan.id}')">
+        <div>
+          <div class="name">${escHtml(plan.name)}</div>
+          <div class="count">${plan.exercises.length} 个动作 · ${lastStr}</div>
+        </div>
+        <span style="font-size:20px;color:var(--text-muted);">→</span>
+      </div>`;
+  });
+
+  main.innerHTML = html;
+}
+
+function selectPlan(planId) {
+  activePlanId = planId;
+  render();
+}
+
+function renderWorkoutSession(main) {
+  const plan = getPlan(activePlanId);
+  if (!plan) { activePlanId = null; render(); return; }
+
+  const lastW = getLastWorkoutForPlan(plan.id);
+
+  let html = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+      <button class="btn btn-sm btn-secondary" onclick="activePlanId=null;render()">← 返回</button>
+      <h2 style="font-size:16px;">${escHtml(plan.name)}</h2>
+    </div>`;
+
+  if (plan.exercises.length === 0) {
+    html += `<div class="empty"><p>该计划还没有动作<br>去「📋 计划」添加吧</p></div>`;
+  }
+
+  plan.exercises.forEach(ex => {
+    // Find last data for this exercise
+    let lastExData = null;
+    if (lastW) lastExData = lastW.exercises.find(e => e.exerciseId === ex.id);
+
+    html += `<div class="exercise-block" id="ex-block-${ex.id}">
+      <h3>${escHtml(ex.name)}</h3>`;
+
+    if (lastExData && lastExData.sets.length > 0) {
+      const lastMaxW = Math.max(...lastExData.sets.map(s => s.weight));
+      const lastSets = lastExData.sets.map(s => `${s.weight}kg×${s.reps}`).join(', ');
+      html += `<div class="last-hint">
+        <div class="label">📌 上次训练 (${fmtDateShort(lastW.date)})</div>
+        <div>最大 ${lastMaxW}kg | ${lastSets}</div>
+      </div>`;
+    } else {
+      html += `<div class="last-hint"><div class="label">📌 暂无训练记录</div></div>`;
+    }
+
+    html += `<div class="sets-count" id="sets-label-${ex.id}">已添加 0 组</div>
+      <div class="input-row" style="margin-bottom:8px;">
+        <input type="number" id="weight-${ex.id}" placeholder="重量" inputmode="decimal" min="0" step="0.5" value="${lastExData && lastExData.sets.length > 0 ? lastExData.sets[lastExData.sets.length-1].weight : ''}">
+        <span class="unit">kg</span>
+        <span class="sep">×</span>
+        <input type="number" id="reps-${ex.id}" placeholder="次数" inputmode="numeric" min="0" step="1" value="${lastExData && lastExData.sets.length > 0 ? lastExData.sets[lastExData.sets.length-1].reps : ''}">
+        <span class="unit">reps</span>
+        <button class="btn btn-sm btn-primary" onclick="addSet('${ex.id}')" style="flex-shrink:0;">+组</button>
+      </div>
+      <div class="set-list" id="sets-${ex.id}"></div>
+    </div>`;
+
+  });
+
+  html += `
+    <button class="btn btn-primary btn-block" onclick="saveWorkout()" style="margin-top:8px;margin-bottom:16px;">
+      ✅ 完成训练
+    </button>`;
+
+  main.innerHTML = html;
+
+  // Init set storage
+  plan.exercises.forEach(ex => {
+    window['_tmpSets_' + ex.id] = [];
+  });
+}
+
+function addSet(exId) {
+  const weightEl = document.getElementById('weight-' + exId);
+  const repsEl = document.getElementById('reps-' + exId);
+  const weight = parseFloat(weightEl.value);
+  const reps = parseInt(repsEl.value);
+
+  if (!weight || weight <= 0 || !reps || reps <= 0) {
+    toast('⚠️ 请输入有效的重量和次数');
+    return;
+  }
+
+  if (!window['_tmpSets_' + exId]) window['_tmpSets_' + exId] = [];
+  window['_tmpSets_' + exId].push({ weight, reps });
+
+  renderSetsList(exId);
+  weightEl.value = '';
+  repsEl.value = '';
+  weightEl.focus();
+}
+
+function removeSet(exId, idx) {
+  window['_tmpSets_' + exId].splice(idx, 1);
+  renderSetsList(exId);
+}
+
+function renderSetsList(exId) {
+  const sets = window['_tmpSets_' + exId] || [];
+  const container = document.getElementById('sets-' + exId);
+  const label = document.getElementById('sets-label-' + exId);
+  if (label) label.textContent = `已添加 ${sets.length} 组`;
+  if (!container) return;
+
+  container.innerHTML = sets.map((s, i) => `
+    <div class="set-chip">
+      <span>${s.weight}kg × ${s.reps}rep</span>
+      <button onclick="removeSet('${exId}',${i})">×</button>
+    </div>
+  `).join('');
+}
+
+function saveWorkout() {
+  const plan = getPlan(activePlanId);
+  if (!plan) return;
+
+  const exercises = [];
+  let hasData = false;
+
+  plan.exercises.forEach(ex => {
+    const sets = window['_tmpSets_' + ex.id] || [];
+    if (sets.length > 0) {
+      hasData = true;
+      exercises.push({
+        exerciseId: ex.id,
+        exerciseName: ex.name,
+        sets: [...sets]
+      });
+    }
+  });
+
+  if (!hasData) {
+    toast('⚠️ 请至少为一个动作添加组数');
+    return;
+  }
+
+  const workout = {
+    id: uid(),
+    date: new Date().toISOString(),
+    planId: plan.id,
+    planName: plan.name,
+    exercises,
+    notes: ''
+  };
+
+  addWorkout(workout);
+  toast('✅ 训练记录已保存！');
+
+  // Clean up
+  plan.exercises.forEach(ex => { window['_tmpSets_' + ex.id] = []; });
+  activePlanId = null;
+  render();
+}
+
+// ============ TAB 3: PLANS ============
+function renderPlans(main) {
+  const plans = getPlans();
+  let html = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2 style="font-size:16px;">训练计划</h2>
+      <button class="btn btn-sm btn-primary" onclick="showAddPlanModal()">+ 新建</button>
+    </div>`;
+
+  if (plans.length === 0) {
+    html += `<div class="empty"><div class="icon">📋</div><p>还没有训练计划<br>创建一个开始吧</p></div>`;
+  }
+
+  plans.forEach(plan => {
+    html += `
+      <div class="plan-card" style="flex-direction:column;align-items:stretch;" id="plan-${plan.id}">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div class="name" id="plan-name-${plan.id}">${escHtml(plan.name)}</div>
+            <div class="count">${plan.exercises.length} 个动作</div>
+          </div>
+          <div class="actions">
+            <button class="btn btn-sm btn-secondary" onclick="showEditPlanModal('${plan.id}')">编辑</button>
+            <button class="btn btn-sm btn-danger" onclick="confirmDeletePlan('${plan.id}')">删除</button>
+          </div>
+        </div>
+        ${plan.exercises.length > 0 ? `
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+            ${plan.exercises.map(e => `<span class="tag" style="margin:2px;">${escHtml(e.name)}</span>`).join('')}
+          </div>
+        ` : ''}
+      </div>`;
+  });
+
+  main.innerHTML = html;
+}
+
+function showAddPlanModal() {
+  showModal(`
+    <h2>新建训练计划</h2>
+    <input type="text" id="new-plan-name" placeholder="计划名称，如：推拉腿训练" style="margin-bottom:12px;">
+    <button class="btn btn-primary btn-block" onclick="addPlanFromModal()">创建</button>
+  `);
+  setTimeout(() => document.getElementById('new-plan-name')?.focus(), 100);
+}
+
+function addPlanFromModal() {
+  const name = document.getElementById('new-plan-name').value.trim();
+  if (!name) { toast('⚠️ 请输入计划名称'); return; }
+  addPlan(name);
+  closeModal();
+  toast('✅ 计划已创建');
+  render();
+}
+
+function confirmDeletePlan(id) {
+  const plan = getPlan(id);
+  showModal(`
+    <h2>确认删除</h2>
+    <p style="color:var(--text-muted);margin-bottom:12px;">确定要删除「${escHtml(plan.name)}」吗？此操作不可撤销。</p>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-secondary" onclick="closeModal()" style="flex:1;">取消</button>
+      <button class="btn btn-danger" onclick="deletePlanAndClose('${id}')" style="flex:1;">删除</button>
+    </div>
+  `);
+}
+
+function deletePlanAndClose(id) {
+  deletePlan(id);
+  closeModal();
+  toast('🗑️ 计划已删除');
+  render();
+}
+
+function showEditPlanModal(planId) {
+  const plan = getPlan(planId);
+  if (!plan) return;
+
+  let exListHtml = plan.exercises.map((ex, i) => `
+    <div class="ex-item">
+      <span class="drag-handle">≡</span>
+      <span class="ex-name">${escHtml(ex.name)}</span>
+      <button onclick="editExerciseName('${planId}','${ex.id}')" style="color:var(--accent);">✎</button>
+      ${i > 0 ? `<button onclick="moveExUp('${planId}',${i})" style="color:var(--text-muted);">↑</button>` : '<span style="width:28px;"></span>'}
+      ${i < plan.exercises.length - 1 ? `<button onclick="moveExDown('${planId}',${i})" style="color:var(--text-muted);">↓</button>` : '<span style="width:28px;"></span>'}
+      <button onclick="deleteExFromModal('${planId}','${ex.id}')">×</button>
+    </div>
+  `).join('');
+
+  showModal(`
+    <h2>编辑「${escHtml(plan.name)}」</h2>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:12px;color:var(--text-muted);">计划名称</label>
+      <input type="text" id="edit-plan-name" value="${escHtml(plan.name)}" style="margin-bottom:12px;">
+      <button class="btn btn-sm btn-secondary btn-block" onclick="renamePlanFromModal('${planId}')">保存名称</button>
+    </div>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:12px;color:var(--text-muted);">动作列表</label>
+      <div id="ex-list-container">${exListHtml || '<div class="empty" style="padding:20px;"><p>暂无动作</p></div>'}</div>
+    </div>
+    <div class="input-row" style="margin-bottom:8px;">
+      <input type="text" id="new-ex-name" placeholder="新动作名称，如：卧推">
+      <button class="btn btn-sm btn-primary" onclick="addExFromModal('${planId}')" style="flex-shrink:0;">添加</button>
+    </div>
+  `);
+}
+
+function renamePlanFromModal(planId) {
+  const name = document.getElementById('edit-plan-name').value.trim();
+  if (!name) return;
+  updatePlan(planId, { name });
+  toast('✅ 名称已更新');
+  closeModal();
+  render();
+  setTimeout(() => showEditPlanModal(planId), 200);
+}
+
+function addExFromModal(planId) {
+  const name = document.getElementById('new-ex-name').value.trim();
+  if (!name) { toast('⚠️ 请输入动作名称'); return; }
+  addExercise(planId, name);
+  document.getElementById('new-ex-name').value = '';
+  closeModal();
+  render();
+  setTimeout(() => showEditPlanModal(planId), 200);
+}
+
+function deleteExFromModal(planId, exId) {
+  deleteExercise(planId, exId);
+  closeModal();
+  render();
+  setTimeout(() => showEditPlanModal(planId), 200);
+}
+
+function moveExUp(planId, idx) {
+  if (idx <= 0) return;
+  reorderExercises(planId, idx, idx - 1);
+  closeModal();
+  render();
+  setTimeout(() => showEditPlanModal(planId), 200);
+}
+
+function moveExDown(planId, idx) {
+  const plan = getPlan(planId);
+  if (idx >= plan.exercises.length - 1) return;
+  reorderExercises(planId, idx, idx + 1);
+  closeModal();
+  render();
+  setTimeout(() => showEditPlanModal(planId), 200);
+}
+
+function editExerciseName(planId, exId) {
+  const plan = getPlan(planId);
+  const ex = plan.exercises.find(e => e.id === exId);
+  const newName = prompt('编辑动作名称:', ex.name);
+  if (newName && newName.trim()) {
+    updateExercise(planId, exId, { name: newName.trim() });
+    closeModal();
+    render();
+    setTimeout(() => showEditPlanModal(planId), 200);
+  }
+}
+
+// ============ TAB 4: HISTORY ============
+function renderHistory(main) {
+  const workouts = [...getWorkouts()].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  if (workouts.length === 0) {
+    main.innerHTML = `<div class="empty"><div class="icon">📜</div><p>还没有训练记录</p></div>`;
+    return;
+  }
+
+  let html = `<h2 style="font-size:16px;margin-bottom:12px;">训练历史</h2>`;
+
+  workouts.forEach(w => {
+    const totalSets = w.exercises.reduce((s, e) => s + e.sets.length, 0);
+    html += `
+      <div class="history-item" id="hist-${w.id}" onclick="toggleHistory('${w.id}')">
+        <div class="meta">
+          <div>
+            <div class="name">${escHtml(w.planName)}</div>
+            <div class="summary">${w.exercises.length} 动作 · ${totalSets} 组</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="date">${fmtDateTime(w.date)}</div>
+            <button class="btn btn-sm btn-danger" onclick="event.stopPropagation();confirmDeleteWorkout('${w.id}')" style="margin-top:4px;">删除</button>
+          </div>
+        </div>
+        <div class="history-detail">
+          ${w.exercises.map(e => `
+            <div class="ex-row">
+              <span class="ex-name">${escHtml(e.exerciseName)}</span>
+              <span class="ex-sets">${e.sets.map(s => `${s.weight}kg×${s.reps}`).join(' · ')}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>`;
+  });
+
+  main.innerHTML = html;
+}
+
+function toggleHistory(id) {
+  document.getElementById('hist-' + id)?.classList.toggle('open');
+}
+
+function confirmDeleteWorkout(id) {
+  const w = appData.workouts.find(w => w.id === id);
+  showModal(`
+    <h2>确认删除</h2>
+    <p style="color:var(--text-muted);margin-bottom:12px;">删除「${escHtml(w.planName)}」(${fmtDateTime(w.date)}) 的训练记录？</p>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-secondary" onclick="closeModal()" style="flex:1;">取消</button>
+      <button class="btn btn-danger" onclick="deleteWorkoutAndClose('${id}')" style="flex:1;">删除</button>
+    </div>
+  `);
+}
+
+function deleteWorkoutAndClose(id) {
+  deleteWorkout(id);
+  closeModal();
+  toast('🗑️ 记录已删除');
+  render();
+}
+
+// ============ UTILS ============
+function escHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ============ INIT ============
+render();
+
+// Register service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

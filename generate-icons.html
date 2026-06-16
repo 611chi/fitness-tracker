@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图标 & 启动画面生成器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #0f172a;
+    color: #f1f5f9;
+    padding: 24px;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+  h1 { font-size: 20px; margin-bottom: 8px; }
+  p.desc { color: #94a3b8; font-size: 13px; margin-bottom: 24px; }
+  .section {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .section h2 { font-size: 16px; margin-bottom: 12px; }
+  canvas { display: none; }
+  .previews { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .preview-item { text-align: center; }
+  .preview-item canvas { display: block; border-radius: 12px; border: 1px solid #334155; }
+  .preview-item .label { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 18px; border: none; border-radius: 8px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: opacity 0.15s; min-height: 44px;
+  }
+  .btn:active { opacity: 0.7; }
+  .btn-primary { background: #22d3ee; color: #0f172a; }
+  .btn-secondary { background: #334155; color: #f1f5f9; }
+  .btn-block { width: 100%; }
+  .status { font-size: 12px; color: #4ade80; margin-top: 8px; min-height: 20px; }
+  .note { font-size: 11px; color: #94a3b8; margin-top: 12px; line-height: 1.6; }
+  code { background: #334155; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<h1>🛠 图标 & 启动画面生成器</h1>
+<p class="desc">为「健身记录」PWA 生成适配 iPhone 的图标和启动画面</p>
+
+<div class="section">
+  <h2>🍎 Apple Touch Icon (180×180)</h2>
+  <div class="previews" id="icon-preview"></div>
+  <button class="btn btn-primary btn-block" onclick="downloadIcon()">📥 下载 icon-180.png</button>
+  <div id="icon-status" class="status"></div>
+  <p class="note">放到项目根目录，iOS 主屏幕图标需要此文件。</p>
+</div>
+
+<div class="section">
+  <h2>🚀 iPhone 启动画面</h2>
+  <div class="previews" id="splash-previews"></div>
+  <button class="btn btn-secondary" onclick="downloadAllSplash()" style="margin-bottom:8px;">📥 一键下载全部</button>
+  <div id="splash-btns"></div>
+  <div id="splash-status" class="status"></div>
+  <p class="note">下载后放到项目根目录。这些文件让 iPhone 从主屏幕打开时显示启动画面而非白屏。</p>
+</div>
+
+<script>
+// ============ 绘图函数 ============
+function drawIcon(ctx, size) {
+  // 背景
+  const gradient = ctx.createLinearGradient(0, 0, size, size);
+  gradient.addColorStop(0, '#0f172a');
+  gradient.addColorStop(1, '#1e293b');
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, size, size, size * 0.22);
+  ctx.fill();
+
+  const s = size / 512; // 缩放因子
+  const barY = 236 * s;
+  const barH = 40 * s;
+  const plateW = 48 * s;
+  const plateH = 176 * s;
+  const plateY = 168 * s;
+
+  // 杠铃杆
+  ctx.fillStyle = '#22d3ee';
+  ctx.beginPath();
+  ctx.roundRect(80 * s, barY, 352 * s, barH, 20 * s);
+  ctx.fill();
+
+  // 左侧杠铃片
+  ctx.fillStyle = '#a78bfa';
+  ctx.beginPath();
+  ctx.roundRect(52 * s, plateY, plateW, plateH, 12 * s);
+  ctx.fill();
+
+  // 右侧杠铃片
+  ctx.fillStyle = '#a78bfa';
+  ctx.beginPath();
+  ctx.roundRect((512 - 52 - 48) * s, plateY, plateW, plateH, 12 * s);
+  ctx.fill();
+}
+
+function drawSplash(ctx, w, h) {
+  // 深色背景
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, w, h);
+
+  // 绘制居中的图标
+  const iconSize = Math.min(w * 0.35, h * 0.25, 200);
+  const x = (w - iconSize) / 2;
+  const y = (h - iconSize) / 2;
+
+  ctx.save();
+  ctx.translate(x, y);
+  drawIcon(ctx, iconSize);
+  ctx.restore();
+
+  // 底部应用名
+  ctx.fillStyle = '#f1f5f9';
+  ctx.font = `600 ${iconSize * 0.12}px -apple-system, BlinkMacSystemFont, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('健身记录', w / 2, y + iconSize + iconSize * 0.18);
+}
+
+// ============ 预览 ============
+function createPreview(containerId, w, h, drawFn, label) {
+  const container = document.getElementById(containerId);
+  const wrapper = document.createElement('div');
+  wrapper.className = 'preview-item';
+
+  const previewScale = Math.min(120 / Math.max(w, h), 1);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  canvas.style.width = (w * previewScale) + 'px';
+  canvas.style.height = (h * previewScale) + 'px';
+  drawFn(canvas.getContext('2d'), w, h);
+
+  wrapper.appendChild(canvas);
+  const lbl = document.createElement('div');
+  lbl.className = 'label';
+  lbl.textContent = label;
+  wrapper.appendChild(lbl);
+  container.appendChild(wrapper);
+}
+
+// Apple Touch Icon
+createPreview('icon-preview', 180, 180, (ctx, w, h) => drawIcon(ctx, w), '180×180');
+
+// Splash screens for all major iPhones
+const SPLASH_SIZES = [
+  { name: 'iPhone 16 Pro Max / 15 Pro Max', w: 1290, h: 2796, file: 'splash-1290x2796.png' },
+  { name: 'iPhone 16 Pro / 15 Pro',       w: 1179, h: 2556, file: 'splash-1179x2556.png' },
+  { name: 'iPhone 16 / 15',               w: 1170, h: 2532, file: 'splash-1170x2532.png' },
+  { name: 'iPhone 14 Pro Max / 13 Pro Max', w: 1284, h: 2778, file: 'splash-1284x2778.png' },
+  { name: 'iPhone 14 / 13',               w: 1170, h: 2532, file: 'splash-1170x2532.png' },
+  { name: 'iPhone 14 Pro',                w: 1179, h: 2556, file: 'splash-1179x2556.png' },
+  { name: 'iPhone SE / 8 / 7 / 6',        w: 750,  h: 1334, file: 'splash-750x1334.png' },
+  { name: 'iPhone 11 / XR',               w: 828,  h: 1792, file: 'splash-828x1792.png' },
+  { name: 'iPhone 11 Pro / X / XS',       w: 1125, h: 2436, file: 'splash-1125x2436.png' },
+  { name: 'iPhone 11 Pro Max / XS Max',   w: 1242, h: 2688, file: 'splash-1242x2688.png' },
+];
+
+const splashPreview = document.getElementById('splash-previews');
+const splashBtns = document.getElementById('splash-btns');
+
+SPLASH_SIZES.forEach((s, i) => {
+  // 只预览前几个
+  if (i < 4) {
+    createPreview('splash-previews', s.w, s.h, (ctx, w, h) => drawSplash(ctx, w, h),
+      `${s.name.split(' / ')[0]}`);
+  }
+});
+
+// 单个下载按钮
+SPLASH_SIZES.forEach(s => {
+  const btn = document.createElement('button');
+  btn.className = 'btn btn-secondary';
+  btn.style.cssText = 'margin:4px;font-size:12px;min-height:36px;';
+  btn.textContent = s.name.split(' / ')[0];
+  btn.addEventListener('click', () => downloadSplash(s));
+  splashBtns.appendChild(btn);
+});
+
+// ============ 下载 ============
+function downloadIcon() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 180;
+  canvas.height = 180;
+  drawIcon(canvas.getContext('2d'), 180);
+
+  canvas.toBlob(blob => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'icon-180.png';
+    a.click();
+    URL.revokeObjectURL(url);
+    document.getElementById('icon-status').textContent = '✅ icon-180.png 已下载！';
+  }, 'image/png');
+}
+
+function downloadSplash(s) {
+  const canvas = document.createElement('canvas');
+  canvas.width = s.w;
+  canvas.height = s.h;
+  drawSplash(canvas.getContext('2d'), s.w, s.h);
+
+  canvas.toBlob(blob => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = s.file;
+    a.click();
+    URL.revokeObjectURL(url);
+    document.getElementById('splash-status').textContent = `✅ ${s.file} 已下载！`;
+  }, 'image/png');
+}
+
+async function downloadAllSplash() {
+  document.getElementById('splash-status').textContent = '⏳ 生成中...';
+  for (const s of SPLASH_SIZES) {
+    await new Promise(resolve => {
+      const canvas = document.createElement('canvas');
+      canvas.width = s.w;
+      canvas.height = s.h;
+      drawSplash(canvas.getContext('2d'), s.w, s.h);
+      canvas.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = s.file;
+        a.click();
+        URL.revokeObjectURL(url);
+        setTimeout(resolve, 200);
+      }, 'image/png');
+    });
+  }
+  document.getElementById('splash-status').textContent = '✅ 全部启动画面已下载！';
+}
+</script>
+</body>
+</html>
